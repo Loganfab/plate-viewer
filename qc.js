@@ -132,7 +132,7 @@
     var nFiles = 0, size = 0;
     bcs.forEach(function (b) { S.fastq[b].forEach(function (f) { nFiles++; size += f.size; }); });
     var readsOk = bcs.length > 0, det = [];
-    if (bcs.length) det.push(bcs.length + ' barcodes (barcode' + pad(bcs[0]) + ' to barcode' + pad(bcs[bcs.length - 1]) + '), ' + nFiles.toLocaleString() + ' files, ' + bytes(size));
+    if (bcs.length) det.push(bcs.length + (bcs.length === 1 ? ' barcode' : ' barcodes') + ' (barcode' + pad(bcs[0]) + (bcs.length > 1 ? ' to barcode' + pad(bcs[bcs.length - 1]) : '') + '), ' + nFiles.toLocaleString() + ' files, ' + bytes(size));
     var big = bcs.filter(function (b) { return b > 96; });
     if (big.length) { readsOk = false; det.push('<span class="warnc">barcode' + big.map(pad).join(', barcode') + ' cannot go on a 96-well plate</span>'); }
     if (S.unclassified.length) det.push(S.unclassified.length + ' unclassified files: counted, not placed on the plate');
