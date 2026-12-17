@@ -11,7 +11,7 @@
   var FASTQ = /\.(fastq|fq)(\.gz)?$/i;
 
   // ---------------------------------------------------------------- state
-  var S = { fastq: {}, unclassified: [], failFiles: 0, loose: [], amp: null, ampErr: null, ampName: '',
+  var S = { fastq: {}, bcDirs: {}, nFiles: 0, otherExt: {}, unclassified: [], failFiles: 0, loose: [], amp: null, ampErr: null, ampName: '',
             samples: null, sampErr: null, sampName: '', other: [] };
 
   // ---------------------------------------------------------------- collecting dropped files
@@ -30,6 +30,7 @@
       var f = await new Promise(function (res, rej) { entry.file(res, rej); });
       out.push({ file: f, path: entry.fullPath.replace(/^\//, '') });
     } else if (entry.isDirectory) {
+      out.push({ dir: true, path: entry.fullPath.replace(/^\//, '') });
       var kids = await readAllEntries(entry.createReader());
       for (var i = 0; i < kids.length; i++) await walk(kids[i], out);
     }
@@ -37,6 +38,12 @@
 
   async function addItems(list) {
     $('errs').innerHTML = '';
+    list.forEach(function (x) {
+      var path = x.dir ? x.path : (x.path || x.file.webkitRelativePath || x.file.name);
+      path.split('/').forEach(function (p, i, a) { if ((x.dir || i < a.length - 1) && /^barcode0*\d+$/i.test(p)) S.bcDirs[+p.replace(/\D/g, '')] = 1; });
+    });
+    list = list.filter(function (x) { return !x.dir; });
+    S.nFiles += list.length;
     var json = list.filter(function (x) { return /\.json$/i.test(x.file.name); });
     if (json.length && json.length === list.length) {
       if (json.length > 1) { PV.showErrs(json.length + ' files', [['(files)', 'drop one page_data.json at a time']]); return; }
@@ -60,7 +67,11 @@
         else S.other.push(path);
       } else if (/\.json$/i.test(name)) {
         S.other.push(path + ' (a page_data.json opens on its own: drop it by itself)');
-      } else S.other.push(path);
+      } else {
+        S.other.push(path);
+        var ext = (/\.([A-Za-z0-9]+)(\.gz)?$/.exec(name) || [, 'no extension'])[1].toLowerCase();
+        S.otherExt[ext] = (S.otherExt[ext] || 0) + 1;
+      }
     }
     drawCheck();
   }
@@ -138,12 +149,17 @@
     if (S.unclassified.length) det.push(S.unclassified.length + ' unclassified files: counted, not placed on the plate');
     if (S.failFiles) det.push(S.failFiles + ' files from fastq_fail left out');
     if (S.loose.length) det.push('<span class="warnc">' + S.loose.length + ' FASTQ files are not in a barcodeNN folder and have no barcode in their name, so they are left out: ' + esc(S.loose.slice(0, 3).join(', ')) + (S.loose.length > 3 ? ', ...' : '') + '</span>');
-    if (!bcs.length && !S.loose.length) det.push('drop the run\'s fastq_pass folder');
+    if (!bcs.length && !S.loose.length) {
+      var nDirs = Object.keys(S.bcDirs).length;
+      if (nDirs) det.push('<span class="warnc">found ' + nDirs + ' barcode folder' + (nDirs > 1 ? 's' : '') + ', but there are no .fastq or .fastq.gz files in them. The reads may not have been copied to this computer, or are still on the sequencer or server.</span>');
+      else if (S.nFiles) det.push('<span class="warnc">none of the ' + S.nFiles + ' files dropped is a .fastq or .fastq.gz file (' + Object.keys(S.otherExt).map(function (e) { return S.otherExt[e] + ' .' + esc(e); }).join(', ') + ')</span>');
+      det.push('drop the run\'s fastq_pass folder: it holds barcode01, barcode02, ... folders of .fastq.gz files');
+    }
     rows.push(['Reads', readsOk ? 'ok' : 'bad', det]);
 
     if (S.amp) rows.push(['Amplicon table', 'ok', [esc(S.ampName) + ': ' + S.amp.map(function (a) { return esc(a.name) + ' (insert ' + a.len + ' bp)'; }).join(', ')]]);
     else if (S.ampErr) rows.push(['Amplicon table', 'bad', [esc(S.ampName) + ' cannot be used:<ul>' + S.ampErr.slice(0, 12).map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>']]);
-    else rows.push(['Amplicon table', 'bad', ['drop the pipeline\'s amplicons.tsv: columns locus, fw_primer, rv_primer, insert_len']]);
+    else rows.push(['Amplicon table', 'bad', ['not found. Drop the pipeline\'s amplicon table along with the reads: for Testplate 2 it is <code>config/amplicons_plate2.tsv</code> in the pipeline folder (columns locus, fw_primer, rv_primer, insert_len)']]);
 
     if (S.samples) {
       var sd = [esc(S.sampName) + ': ' + Object.keys(S.samples).length + ' wells'];
@@ -154,7 +170,7 @@
       rows.push(['Sample sheet', 'ok', sd]);
     } else if (S.sampErr) rows.push(['Sample sheet', 'bad', [esc(S.sampName) + ' cannot be used:<ul>' + S.sampErr.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>']]);
     else rows.push(['Sample sheet', 'opt', ['optional. Without it barcode01 = A1, barcode02 = B1, ... down each column, and no well is treated as a blank']]);
-    if (S.other.length) rows.push(['Not used', 'opt', [esc(S.other.slice(0, 4).join(', ')) + (S.other.length > 4 ? ' and ' + (S.other.length - 4) + ' more' : '')]]);
+    if (S.other.length) rows.push(['Not used', 'opt', [(S.other.some(function (p) { return /\.xlsx?$/i.test(p); }) ? 'Excel workbooks are not read: export the plate map as samples.tsv (columns barcode, well, label, category). ' : '') + esc(S.other.slice(0, 4).join(', ')) + (S.other.length > 4 ? ' and ' + (S.other.length - 4) + ' more' : '')]]);
 
     var mark = { ok: '✓', bad: '✗', opt: '–' };
     $('check').innerHTML = rows.map(function (r) {
