@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plate viewer</title>
+<style>
+:root{
+  color-scheme: light;
+  --bg:#ffffff; --panel:#f7f7f7; --line:#e3e3e3; --ink:#191919; --ink2:#666666; --empty:#f1f1f1;
+  --pfs230:#257de0; --ama1:#f47230; --csp:#00b894; --warn:#c62f30; --focus:#191919;
+  --s1:#cce3fd; --s2:#9dc8f7; --s3:#6aabf1; --s4:#338ced; --s5:#2370cd; --s6:#1757ac; --s7:#0e3d7e;
+}
+@media not all{
+  :root{
+    color-scheme: dark;
+    --bg:#191919; --panel:#222222; --line:#383838; --ink:#efefef; --ink2:#9c9c9c; --empty:#2a2a2a;
+    --pfs230:#338ced; --ama1:#e76624; --csp:#00a888; --warn:#eb6263; --focus:#efefef;
+    --s1:#0e3d7e; --s2:#0f4a96; --s3:#1757ac; --s4:#2370cd; --s5:#338ced; --s6:#6aabf1; --s7:#b6d5f8;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.wrap{max-width:1320px;margin:0 auto;padding:24px 24px 60px}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:16px;margin:28px 0 8px}
+.sub{color:var(--ink2);margin:0 0 16px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:12px 0 8px}
+.tile{background:var(--panel);border-radius:8px;padding:10px 12px}
+.tile .k{font-size:12px;color:var(--ink2)}
+.tile .v{font-size:20px;font-weight:650;font-variant-numeric:tabular-nums}
+.tile .n{font-size:12px;color:var(--ink2)}
+.bar{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;margin:16px 0 12px;padding:10px 12px;background:var(--panel);border-radius:8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:transparent;color:var(--ink);padding:5px 11px;font:inherit;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:focus-visible,input:focus-visible,td.cell:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+label.ctl{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2)}
+label.ctl input[type=range]{width:140px}
+label.ctl output{color:var(--ink);font-variant-numeric:tabular-nums;min-width:46px;font-weight:600}
+.cols{display:grid;grid-template-columns:minmax(560px,1.25fr) 1fr;gap:20px;align-items:start}
+@media (max-width:1000px){.cols{grid-template-columns:1fr}}
+table.plate{border-collapse:separate;border-spacing:3px;width:100%;table-layout:fixed}
+table.plate th{font-size:12px;color:var(--ink2);font-weight:500}
+td.cell{height:46px;border-radius:5px;text-align:center;font-size:11.5px;cursor:pointer;position:relative;font-variant-numeric:tabular-nums;padding:0;background:var(--empty)}
+td.cell.sel{box-shadow:0 0 0 2px var(--focus)}
+td.cell .t{position:relative;z-index:1}
+td.cell.ctl::after{content:"";position:absolute;inset:2px;border:1.5px solid var(--ink);border-radius:4px;pointer-events:none}
+td.cell.blank::after{content:"";position:absolute;inset:2px;border:1.5px dashed var(--ink);border-radius:4px;pointer-events:none}
+td.cell.low{box-shadow:inset 0 0 0 2px var(--warn)}
+td.cell.sel.low{box-shadow:0 0 0 2px var(--focus),inset 0 0 0 2px var(--warn)}
+.mini{display:flex;flex-direction:column;gap:2px;padding:5px 5px;height:100%;justify-content:center}
+.mini span{display:block;height:7px;border-radius:0 3px 3px 0;min-width:1px}
+.key{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--ink2);margin-top:8px;align-items:center}
+.key i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px}
+.ramp{display:inline-flex;vertical-align:middle;border-radius:3px;overflow:hidden;margin:0 4px}
+.ramp b{width:16px;height:10px;display:block}
+.panel{background:var(--panel);border-radius:8px;padding:14px 16px}
+.panel h3{margin:0 0 2px;font-size:17px}
+.panel .meta{color:var(--ink2);font-size:12.5px;margin-bottom:10px}
+.mk{margin:12px 0 4px;font-weight:650;display:flex;gap:8px;align-items:baseline}
+.mk .dot{width:10px;height:10px;border-radius:2px;display:inline-block}
+.mk .r{font-weight:400;color:var(--ink2);font-size:12.5px}
+svg.asv{width:100%;display:block}
+svg text{fill:var(--ink);font-size:11px}
+svg .dim{fill:var(--ink2)}
+.tag{font-size:10.5px}
+.summary table, table.data{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:13px}
+.summary th,.summary td, table.data th, table.data td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right}
+.summary th:first-child,.summary td:first-child, table.data th:nth-child(-n+3), table.data td:nth-child(-n+3){text-align:left}
+.summary td:first-child{white-space:nowrap}
+table.data th{position:sticky;top:0;background:var(--bg);cursor:pointer}
+.scroll{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:6px}
+.note{color:var(--ink2);font-size:12.5px}
+.warnc{color:var(--warn);font-weight:600}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);padding:6px 9px;border-radius:6px;font-size:12px;z-index:9;display:none;max-width:340px;line-height:1.45;overflow-wrap:anywhere}
+.start{max-width:760px;margin:40px auto}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:44px 24px;text-align:center;background:var(--panel);cursor:pointer;transition:border-color .15s,background .15s}
+.drop:hover,.drop:focus-visible,.drop.over{border-color:var(--pfs230);outline:none}
+.drop.over{background:var(--empty)}
+.drop .big{font-size:17px;font-weight:650;margin-bottom:6px}
+.btn{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.errs{margin-top:16px;padding:12px 14px;border-radius:8px;border:1px solid var(--warn)}
+.errs h2{margin:0 0 6px;color:var(--warn);font-size:15px}
+.errs ul{margin:6px 0 0;padding-left:20px}
+.errs code{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+.titlebar{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+#tip .v{display:block;margin-top:3px;font-family:ui-monospace,Menlo,monospace;font-size:11px;opacity:.9}
+</style>
+</head>
+<body>
+<div class="start" id="start">
+  <h1>Plate viewer</h1>
+  <p class="sub">Reads per marker, error rate and haplotype calls for a 96-well 3-plex plate (Pfs230, AMA1, CSP).
+  Drop the <code>page_data.json</code> written by <code>error_rate_analysis.py</code>.
+  The file is read in your browser and is not uploaded anywhere.</p>
+  <div class="drop" id="drop" tabindex="0" role="button" aria-describedby="dropHelp">
+    <div class="big">Drop page_data.json here</div>
+    <div class="note" id="dropHelp">or click to choose a file</div>
+  </div>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+  <div id="errs" role="alert"></div>
+</div>
+
+<div class="wrap" id="view" hidden>
+  <div class="titlebar"><h1 id="title">Plate viewer</h1><button type="button" class="btn" id="another">Load another file</button></div>
+  <p class="sub">96 wells, 3-plex (Pfs230, AMA1, CSP). Read counts are the non-chimeric reads haplotypes are called from.
+  Error is measured on the <span id="nctl"></span> single-strain control wells, where any sequence other than the strain's own is error by definition.</p>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="bar" role="group" aria-label="View controls">
+    <div class="seg" id="mkseg" role="group" aria-label="Marker">
+      <button type="button" data-mk="all" aria-pressed="true">All three</button>
+      <button type="button" data-mk="pfs230" aria-pressed="false">Pfs230</button>
+      <button type="button" data-mk="ama1" aria-pressed="false">AMA1</button>
+      <button type="button" data-mk="csp" aria-pressed="false">CSP</button>
+    </div>
+    <div class="seg" id="modeseg" role="group" aria-label="Plate shows">
+      <button type="button" data-mode="reads" aria-pressed="true">Reads</button>
+      <button type="button" data-mode="haps" aria-pressed="false">Haplotypes called</button>
+    </div>
+    <span class="note">Haplotype calls use the pipeline rule: an ASV is called if it is at least 1% of the well and at least 20 reads, in wells with at least 100 reads for that marker.</span>
+  </div>
+
+  <div class="cols">
+    <div>
+      <table class="plate" id="plate" aria-label="Plate"></table>
+      <div class="key" id="key"></div>
+      <div class="summary" style="margin-top:18px">
+        <h2 style="margin-top:6px">Haplotype calls</h2>
+        <div id="summary"></div>
+        <p class="note">"False calls in controls" counts ASVs that are not the strain's own sequence but would pass the rule
+        in a single-strain well. "Blank ASVs passing" counts ASVs in the 4 no-template wells that would pass.
+        Both should be 0.<span id="exclNote"></span></p>
+      </div>
+    </div>
+    <div class="panel" id="panel" aria-live="polite"></div>
+  </div>
+
+  <h2>Error rate by marker</h2>
+  <div class="summary" id="errtab"></div>
+  <p class="note">Raw = every demultiplexed read before quality filtering, aligned end-to-end to the strain's own sequence.
+  After DADA2 = share of the well's reads assigned to any ASV other than the strain's own. Noise ceiling = the largest single
+  non-own ASV in any control well. That ceiling is what a share threshold has to clear.</p>
+
+  <h2>Reads per marker per well</h2>
+  <div class="scroll"><table class="data" id="datatab"></table></div>
+
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script>
+(function(){
+  // ---------------- start page: load + validate
+  var NEED_MK = ['pfs230','ama1','csp'], CATS = ['strain_control','no_template','field'];
+  var RAW_F = ['sub','ins','dele','err','phred','exact'], CEIL_F = ['noise'];
+  function isNum(x){ return typeof x==='number' && isFinite(x); }
+  function validate(D){
+    var e = [];
+    function err(path, msg){ if (e.length < 40) e.push([path, msg]); }
+    if (!D || typeof D!=='object' || Array.isArray(D)) { err('(file)', 'is not a JSON object'); return e; }
+    ['meta','raw','ceiling','wells'].forEach(function(k){ if (!(k in D)) err(k, 'is missing'); });
+    if (e.length) return e;
+    var m = D.meta;
+    if (!Array.isArray(m.markers)) err('meta.markers', 'must be a list');
+    else if (m.markers.join()!==NEED_MK.join()) err('meta.markers', 'must be ["pfs230","ama1","csp"]; found '+JSON.stringify(m.markers));
+    if (!m.labels || typeof m.labels!=='object') err('meta.labels', 'is missing');
+    else NEED_MK.forEach(function(k){ if (typeof m.labels[k]!=='string') err('meta.labels.'+k, 'is missing'); });
+    ['share','hapreads','wellreads','blank_max'].forEach(function(k){ if (!isNum(m[k])) err('meta.'+k, 'must be a number'); });
+    if (isNum(m.share) && !(m.share>0 && m.share<1)) err('meta.share', 'must be between 0 and 1 (it is a fraction); found '+m.share);
+    if (m.control_exclude!=null && !Array.isArray(m.control_exclude)) err('meta.control_exclude', 'must be a list of [strain, marker] pairs');
+    NEED_MK.forEach(function(mk){
+      var r = D.raw[mk], c = D.ceiling[mk];
+      if (!r) err('raw.'+mk, 'is missing'); else RAW_F.forEach(function(f){ if (!isNum(r[f])) err('raw.'+mk+'.'+f, 'must be a number'); });
+      if (!c) err('ceiling.'+mk, 'is missing'); else CEIL_F.forEach(function(f){ if (!isNum(c[f])) err('ceiling.'+mk+'.'+f, 'must be a number'); });
+    });
+    if (!Array.isArray(D.wells)) { err('wells', 'must be a list'); return e; }
+    var seen = {};
+    D.wells.forEach(function(w, i){
+      var p = 'wells['+i+']';
+      if (!w || typeof w!=='object') { err(p, 'is not an object'); return; }
+      if (typeof w.w!=='string' || !/^[A-H](1[0-2]|[1-9])$/.test(w.w)) { err(p+'.w', 'must be a well like A1 to H12; found '+JSON.stringify(w.w)); return; }
+      p = 'well '+w.w;
+      if (seen[w.w]) err(p, 'appears more than once'); seen[w.w] = 1;
+      if (CATS.indexOf(w.cat)<0) err(p+' cat', 'must be one of '+CATS.join(', ')+'; found '+JSON.stringify(w.cat));
+      if (w.cat==='strain_control' && typeof w.strain!=='string') err(p+' strain', 'is missing (needed for a strain control)');
+      if (typeof w.lab!=='string') err(p+' lab', 'is missing');
+      if (!isNum(w.raw)) err(p+' raw', 'must be a number');
+      if (!w.m || typeof w.m!=='object') { err(p+' m', 'is missing'); return; }
+      NEED_MK.forEach(function(mk){
+        var x = w.m[mk], q = p+' '+mk;
+        if (!x) { err(q, 'is missing'); return; }
+        ['r','d','q'].forEach(function(f){ if (!isNum(x[f]) || x[f]<0) err(q+'.'+f, 'must be a read count'); });
+        if (!Array.isArray(x.a)) { err(q+'.a', 'must be a list of ASVs'); return; }
+        var sum = 0;
+        x.a.forEach(function(a, j){
+          if (!Array.isArray(a) || typeof a[0]!=='string' || !isNum(a[1])) err(q+'.a['+j+']', 'must look like ["ASV id", reads, ...]');
+          else sum += a[1];
+        });
+        if (isNum(x.r) && sum > x.r) err(q, 'ASV reads ('+sum+') add up to more than the well total r ('+x.r+')');
+      });
+    });
+    var missing = [];
+    'ABCDEFGH'.split('').forEach(function(r){ for (var c=1;c<=12;c++) if (!seen[r+c]) missing.push(r+c); });
+    if (missing.length) err('wells', 'missing '+missing.length+' of 96 wells: '+missing.slice(0,12).join(', ')+(missing.length>12?', ...':''));
+    return e;
+  }
+  var dropEl = document.getElementById('drop'), fileEl = document.getElementById('file'), errsEl = document.getElementById('errs');
+  function escS(t){ return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function showErrs(name, list){
+    errsEl.innerHTML = '<div class="errs"><h2>'+escS(name)+' cannot be shown</h2><ul>' +
+      list.map(function(x){ return '<li><code>'+escS(x[0])+'</code> '+escS(x[1])+'</li>'; }).join('') +
+      '</ul>'+(list.length>=40?'<div class="note">Showing the first 40 problems.</div>':'')+'</div>';
+  }
+  function load(file){
+    errsEl.innerHTML = '';
+    if (!file) return;
+    if (!/\.json$/i.test(file.name)) { showErrs(file.name, [['(file)', 'is not a .json file. Drop the page_data.json written by error_rate_analysis.py.']]); return; }
+    var rd = new FileReader();
+    rd.onerror = function(){ showErrs(file.name, [['(file)', 'could not be read']]); };
+    rd.onload = function(){
+      var D;
+      try { D = JSON.parse(rd.result); } catch (x) { showErrs(file.name, [['(file)', 'is not valid JSON: '+x.message]]); return; }
+      var list = validate(D);
+      if (list.length) { showErrs(file.name, list); return; }
+      document.getElementById('start').hidden = true;
+      document.getElementById('view').hidden = false;
+      document.getElementById('title').textContent = file.name.replace(/\.json$/i,'');
+      document.title = 'Plate viewer: ' + file.name;
+      render(D);
+    };
+    rd.readAsText(file);
+  }
+  dropEl.addEventListener('click', function(){ fileEl.click(); });
+  dropEl.addEventListener('keydown', function(e){ if (e.key==='Enter' || e.key===' ') { e.preventDefault(); fileEl.click(); } });
+  fileEl.addEventListener('change', function(){ load(fileEl.files[0]); fileEl.value = ''; });
+  ['dragenter','dragover'].forEach(function(t){ dropEl.addEventListener(t, function(e){ e.preventDefault(); dropEl.classList.add('over'); }); });
+  ['dragleave','drop'].forEach(function(t){ dropEl.addEventListener(t, function(){ dropEl.classList.remove('over'); }); });
+  dropEl.addEventListener('drop', function(e){
+    e.preventDefault();
+    var fs = e.dataTransfer.files;
+    if (fs.length > 1) { showErrs(fs.length+' files', [['(files)', 'drop one file at a time']]); return; }
+    load(fs[0]);
+  });
+  // a file dropped outside the box should not navigate away
+  window.addEventListener('dragover', function(e){ e.preventDefault(); });
+  window.addEventListener('drop', function(e){ e.preventDefault(); });
+  document.getElementById('another').onclick = function(){ location.reload(); };
+
+  function render(D){
+  var MK = D.meta.markers, LAB = D.meta.labels;
+  var EXCL = {}; (D.meta.control_exclude||[]).forEach(function(p){ EXCL[p[0]+'|'+p[1]] = 1; });
+  document.getElementById('nctl').textContent = D.wells.filter(function(w){ return w.cat==='strain_control'; }).length;
+  document.getElementById('exclNote').textContent = (D.meta.control_exclude||[]).length ? ' Left out of the control count: ' +
+    D.meta.control_exclude.map(function(p){ return p[0]+' '+(LAB[p[1]]||p[1]); }).join(', ') + '.' : '';
+  var ROWS = 'ABCDEFGH'.split(''), COLS = [1,2,3,4,5,6,7,8,9,10,11,12];
+  var byWell = {}; D.wells.forEach(function(w){ byWell[w.w] = w; });
+  var SHARES = [];   // slider index -> share (log steps 0.1% .. 20%)
+  for (var i=0;i<=100;i++) SHARES.push(Math.round(Math.pow(10, -3 + i*Math.log10(200)/100)*1e5)/1e5);
+  var st = {mk:'all', mode:'reads', share:D.meta.share, hap:D.meta.hapreads, well:D.meta.wellreads, sel:'A2'};
+  var KIND = {own:'own strain', other_strain:'other strain (carry-over)', field_haplotype:'field haplotype (carry-over)', novel:'sequence error'};
+
+  function css(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+  function fmt(n){ return n>=10000 ? Math.round(n/1000)+'k' : n>=1000 ? (n/1000).toFixed(1)+'k' : String(n); }
+  function pc(x,d){ return (100*x).toFixed(d==null?2:d)+'%'; }
+  function shareIdx(s){ var b=0; SHARES.forEach(function(v,i){ if (Math.abs(Math.log(v/s)) < Math.abs(Math.log(SHARES[b]/s))) b=i; }); return b; }
+  var RAMP = ['--s1','--s2','--s3','--s4','--s5','--s6','--s7'];
+  function rampCol(r){ if (!r) return null; var t = Math.max(0, Math.min(1, (Math.log10(r)-1)/(5.1-1))); return css(RAMP[Math.min(6, Math.floor(t*7))]); }
+  function lum(hex){ var c=hex.replace('#',''); var r=parseInt(c.substr(0,2),16),g=parseInt(c.substr(2,2),16),b=parseInt(c.substr(4,2),16); return (0.299*r+0.587*g+0.114*b)/255; }
+
+  function called(w, mk){
+    var m = w.m[mk], tot = m.r;
+    if (tot < st.well || tot === 0) return [];
+    return m.a.filter(function(a){ return a[1] >= st.hap && a[1]/tot >= st.share; });
+  }
+
+  // ---------------- tiles
+  function tiles(){
+    var t = [];
+    MK.forEach(function(mk){
+      var r = D.raw[mk], c = D.ceiling[mk];
+      t.push('<div class="tile"><div class="k">'+LAB[mk]+' raw error / base</div><div class="v">'+pc(r.err)+'</div>'+
+             '<div class="n">'+pc(1-r.exact,0)+' of reads not exact; after DADA2 the largest noise ASV is '+pc(c.noise)+'</div></div>');
+    });
+    var bm = D.meta.blank_max;
+    t.push('<div class="tile"><div class="k">No-template wells</div><div class="v">&le; '+bm+' reads</div><div class="n">in any single ASV (4 blanks)</div></div>');
+    document.getElementById('tiles').innerHTML = t.join('');
+  }
+
+  // ---------------- plate
+  function plate(){
+    var h = '<thead><tr><th></th>' + COLS.map(function(c){ return '<th scope="col">'+c+'</th>'; }).join('') + '</tr></thead><tbody>';
+    ROWS.forEach(function(r){
+      h += '<tr><th scope="row">'+r+'</th>';
+      COLS.forEach(function(c){
+        var w = byWell[r+c], cls = ['cell'];
+        if (w.cat==='strain_control') cls.push('ctl');
+        if (w.cat==='no_template') cls.push('blank');
+        var inner = '', bg = '', fg = '';
+        var mks = st.mk==='all' ? MK : [st.mk];
+        var lowAny = w.cat!=='no_template' && mks.some(function(m){ return w.m[m].r < 2000; });
+        if (lowAny) cls.push('low');
+        if (st.mode==='reads'){
+          if (st.mk==='all'){
+            inner = '<div class="mini">' + MK.map(function(m){
+              var r = w.m[m].r, pct = r ? Math.max(2, 100*(Math.log10(r)/5.1)) : 0;
+              return '<span style="width:'+pct+'%;background:var(--'+m+')"></span>'; }).join('') + '</div>';
+          } else {
+            var r0 = w.m[st.mk].r; bg = rampCol(r0) || ''; if (bg) fg = lum(bg) < 0.55 ? '#ffffff' : '#191919';
+            inner = '<span class="t">'+fmt(r0)+'</span>';
+          }
+        } else {
+          if (st.mk==='all'){
+            inner = '<span class="t">'+MK.map(function(m){ return called(w,m).length; }).join(' · ')+'</span>';
+          } else {
+            var n = called(w, st.mk).length;
+            var steps = ['--s1','--s2','--s3','--s4','--s5','--s6','--s7'];
+            if (n) { bg = css(steps[Math.min(6, n-1)]); fg = lum(bg) < 0.55 ? '#ffffff' : '#191919'; }
+            inner = '<span class="t">'+n+'</span>';
+          }
+        }
+        if (w.w===st.sel) cls.push('sel');
+        h += '<td class="'+cls.join(' ')+'" tabindex="'+(w.w===st.sel?0:-1)+'" data-w="'+w.w+'" style="'+(bg?'background:'+bg+';':'')+(fg?'color:'+fg:'')+'" aria-label="'+w.w+' '+w.lab+'">'+inner+'</td>';
+      });
+      h += '</tr>';
+    });
+    document.getElementById('plate').innerHTML = h + '</tbody>';
+    var k = '';
+    if (st.mode==='reads' && st.mk==='all') k += MK.map(function(m){ return '<span><i style="background:var(--'+m+')"></i>'+LAB[m]+'</span>'; }).join('') + '<span>bar length = log reads</span>';
+    else if (st.mode==='reads') k += '<span>reads <span class="ramp">'+RAMP.map(function(v){return '<b style="background:var('+v+')"></b>';}).join('')+'</span> 10 &rarr; 100k (log)</span>';
+    else k += '<span>'+(st.mk==='all' ? 'haplotypes called: Pfs230 · AMA1 · CSP' : 'haplotypes called')+'</span>';
+    k += '<span>solid box = strain control</span><span>dashed = no template</span><span><i style="box-shadow:inset 0 0 0 2px var(--warn)"></i>a shown marker under 2,000 reads</span>';
+    document.getElementById('key').innerHTML = k;
+  }
+
+  // ---------------- panel
+  function asvSvg(w, mk){
+    var m = w.m[mk], tot = m.r;
+    if (!tot) return '<div class="note">No reads.</div>';
+    var rows = m.a.slice(0, 14), W = 520, rowH = 19, top = 16, left = 118, right = 100;
+    var H = top + rows.length*rowH + 6;
+    var lo = -4, hi = 0;   // log10 share axis: 0.01% .. 100%
+    function X(s){ var v = Math.log10(Math.max(s, 1e-4)); return left + (W-left-right)*(v-lo)/(hi-lo); }
+    var s = '<svg class="asv" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="ASVs for '+LAB[mk]+' in '+w.w+'">';
+    [1e-4,1e-3,1e-2,1e-1,1].forEach(function(t){
+      s += '<line x1="'+X(t)+'" x2="'+X(t)+'" y1="'+(top-4)+'" y2="'+(H-4)+'" stroke="'+css('--line')+'"/>';
+      s += '<text class="dim" x="'+X(t)+'" y="10" text-anchor="middle" style="font-size:10px">'+(t>=0.01?(t*100)+'%':(t*100).toFixed(t<0.001?2:1)+'%')+'</text>';
+    });
+    var c = D.ceiling[mk].noise;
+    s += '<line x1="'+X(c)+'" x2="'+X(c)+'" y1="'+(top-4)+'" y2="'+(H-4)+'" stroke="'+css('--warn')+'" stroke-dasharray="2 2"/>';
+    var thr = Math.max(st.share, st.hap/tot);
+    // no rule line where nothing can be called: well under the read floor, or the floor needs more reads than the well has
+    if (tot >= st.well && thr <= 1)
+      s += '<line x1="'+X(thr)+'" x2="'+X(thr)+'" y1="'+(top-4)+'" y2="'+(H-4)+'" stroke="'+css('--ink')+'" stroke-width="1.5"/>';
+    rows.forEach(function(a, i){
+      var sh = a[1]/tot, y = top + i*rowH, ok = tot>=st.well && a[1]>=st.hap && sh>=st.share;
+      var col = ok ? css('--'+mk) : css('--line');
+      s += '<g class="hrow" data-tip="'+(a[0]+' · '+a[1].toLocaleString()+' reads · '+pc(sh,3)+(a[3]?' · '+KIND[a[3]]:'')).replace(/"/g,'')+'" data-var="'+(a[2]||'').replace(/"/g,'')+'">';
+      s += '<rect x="0" y="'+y+'" width="'+W+'" height="'+(rowH-1)+'" fill="transparent"/>';
+      s += '<text x="0" y="'+(y+13)+'" '+(ok?'style="font-weight:650"':'class="dim"')+'>'+a[0]+(a[3]&&a[3]!=='own'?' <tspan class="tag">'+({other_strain:'strain',field_haplotype:'field',novel:'error'})[a[3]]+'</tspan>':'')+(a[3]==='own'?' <tspan class="tag">own</tspan>':'')+'</text>';
+      s += '<rect x="'+left+'" y="'+(y+4)+'" width="'+Math.max(1, X(sh)-left)+'" height="10" rx="2" fill="'+col+'"/>';
+      s += '<text x="'+(W-right+6)+'" y="'+(y+13)+'" '+(ok?'':'class="dim"')+'>'+a[1].toLocaleString()+' · '+(sh>=0.01?pc(sh,1):pc(sh,2))+'</text>';
+      s += '</g>';
+    });
+    s += '</svg>';
+    if (m.a.length > 14) s += '<div class="note">+ '+(m.a.length-14)+' smaller ASVs</div>';
+    return s;
+  }
+  function panel(){
+    var w = byWell[st.sel];
+    var meta = [w.bc, w.cat.replace('_',' ')];
+    if (w.ct) meta.push('SBP1 Ct '+w.ct);
+    if (w.pmol) meta.push(w.pmol+' pmol');
+    if (w.gel) meta.push('AMA1 gel band: '+w.gel);
+    meta.push(w.raw.toLocaleString()+' raw reads');
+    var h = '<h3>'+w.w+' · '+w.lab+'</h3><div class="meta">'+meta.join(' · ')+'</div>';
+    h += '<div class="note">Black line = what a haplotype must reach to be called here (1%, or 20 reads if that is more); no line when the marker has under 100 reads, since nothing is called there. Red dashed = control noise ceiling for the marker. Hover a row for its variants.</div>';
+    MK.forEach(function(mk){
+      var m = w.m[mk], n = called(w, mk).length;
+      var why = m.r < st.well ? ' <span class="warnc">well under '+st.well+' reads: not called</span>' : '';
+      h += '<div class="mk"><span class="dot" style="background:var(--'+mk+')"></span>'+LAB[mk]+
+           '<span class="r">'+m.r.toLocaleString()+' reads (demux '+m.d.toLocaleString()+', Q-pass '+m.q.toLocaleString()+') · '+n+' called'+why+'</span></div>';
+      h += asvSvg(w, mk);
+    });
+    document.getElementById('panel').innerHTML = h;
+  }
+
+  // ---------------- summary under current thresholds
+  function summary(){
+    var h = '<table><thead><tr><th>marker</th><th>field wells callable</th><th>field haplotype calls</th><th>per well (median)</th><th>distinct haplotypes</th><th>false calls in controls</th><th>blank ASVs passing</th></tr></thead><tbody>';
+    MK.forEach(function(mk){
+      var fw = D.wells.filter(function(w){ return w.cat==='field'; });
+      var callable = fw.filter(function(w){ return w.m[mk].r >= st.well && w.m[mk].r > 0; });
+      var per = callable.map(function(w){ return called(w,mk).length; }).sort(function(a,b){return a-b;});
+      var calls = per.reduce(function(a,b){return a+b;},0);
+      var distinct = {}; callable.forEach(function(w){ called(w,mk).forEach(function(a){ distinct[a[0]]=1; }); });
+      var fc = 0;
+      D.wells.filter(function(w){ return w.cat==='strain_control' && !EXCL[w.strain+'|'+mk]; }).forEach(function(w){
+        called(w,mk).forEach(function(a){ if (a[3] && a[3]!=='own') fc++; }); });
+      var bp = 0;
+      D.wells.filter(function(w){ return w.cat==='no_template'; }).forEach(function(w){
+        var m = w.m[mk]; m.a.forEach(function(a){ if (a[1]>=st.hap && m.r>=st.well && a[1]/m.r>=st.share) bp++; }); });
+      var med = per.length ? (per.length%2 ? per[(per.length-1)/2] : (per[per.length/2-1]+per[per.length/2])/2) : 0;
+      h += '<tr><td><span class="dot" style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--'+mk+');margin-right:6px"></span>'+LAB[mk]+'</td><td>'+callable.length+' / '+fw.length+'</td><td>'+calls+'</td><td>'+med+'</td><td>'+Object.keys(distinct).length+'</td>'+
+           '<td'+(fc?' class="warnc"':'')+'>'+fc+'</td><td'+(bp?' class="warnc"':'')+'>'+bp+'</td></tr>';
+    });
+    document.getElementById('summary').innerHTML = h + '</tbody></table>';
+  }
+
+  function errtab(){
+    var h = '<table><thead><tr><th>marker</th><th>raw error / base</th><th>≈ Phred</th><th>substitution</th><th>insertion</th><th>deletion</th><th>reads with ≥1 error</th><th>off-own share after DADA2 (median / max well)</th><th>noise ceiling (largest single ASV)</th></tr></thead><tbody>';
+    MK.forEach(function(mk){
+      var r = D.raw[mk], c = D.ceiling[mk];
+      h += '<tr><td>'+LAB[mk]+'</td><td>'+pc(r.err)+'</td><td>Q'+r.phred.toFixed(0)+'</td><td>'+pc(r.sub,3)+'</td><td>'+pc(r.ins,3)+'</td><td>'+pc(r.dele,3)+'</td><td>'+pc(1-r.exact,1)+'</td><td>'+pc(c.off_med)+' / '+pc(c.off_max)+'</td><td>'+pc(c.noise)+'</td></tr>';
+    });
+    document.getElementById('errtab').innerHTML = h + '</tbody></table>';
+  }
+
+  var sortKey = 'well', sortDir = 1;
+  function datatab(){
+    var cols = [['well','well'],['lab','sample'],['cat','type'],['pfs230','Pfs230'],['ama1','AMA1'],['csp','CSP'],['tot','on-target'],['ama1p','AMA1 %']];
+    var rows = D.wells.map(function(w){
+      var tot = w.m.pfs230.r + w.m.ama1.r + w.m.csp.r;
+      return {well:w.w, ord:(COLS.indexOf(+w.w.slice(1))*8 + ROWS.indexOf(w.w[0])), lab:w.lab, cat:w.cat.replace('_',' '),
+              pfs230:w.m.pfs230.r, ama1:w.m.ama1.r, csp:w.m.csp.r, tot:tot, ama1p: tot ? 100*w.m.ama1.r/tot : 0};
+    });
+    rows.sort(function(a,b){ var k = sortKey==='well' ? 'ord' : sortKey; return (a[k] > b[k] ? 1 : a[k] < b[k] ? -1 : 0) * sortDir; });
+    var h = '<thead><tr>' + cols.map(function(c){ return '<th data-k="'+c[0]+'">'+c[1]+(sortKey===c[0]?(sortDir>0?' ▲':' ▼'):'')+'</th>'; }).join('') + '</tr></thead><tbody>';
+    rows.forEach(function(r){
+      h += '<tr><td>'+r.well+'</td><td>'+r.lab+'</td><td>'+r.cat+'</td>' + ['pfs230','ama1','csp'].map(function(m){
+        return '<td'+(r[m]<2000 && r.cat!=='no template'?' class="warnc"':'')+'>'+r[m].toLocaleString()+'</td>'; }).join('') +
+        '<td>'+r.tot.toLocaleString()+'</td><td>'+r.ama1p.toFixed(1)+'</td></tr>';
+    });
+    var t = document.getElementById('datatab'); t.innerHTML = h + '</tbody>';
+    t.querySelectorAll('th').forEach(function(th){ th.onclick = function(){ var k = th.dataset.k; if (k===sortKey) sortDir*=-1; else { sortKey=k; sortDir = (k==='well'||k==='lab'||k==='cat')?1:-1; } datatab(); }; });
+  }
+
+  // ---------------- controls
+  var sh = document.getElementById('share'), hp = document.getElementById('hap'), wr = document.getElementById('wellr');
+  function syncCtl(){
+    if (!sh) return;
+    sh.value = shareIdx(st.share); hp.value = st.hap; wr.value = st.well;
+    document.getElementById('shareO').textContent = (st.share*100 < 1 ? (st.share*100).toFixed(2) : (st.share*100).toFixed(1)) + '%';
+    document.getElementById('hapO').textContent = st.hap;
+    document.getElementById('wellO').textContent = st.well;
+  }
+  function redraw(){ syncCtl(); plate(); panel(); summary(); }
+  if (sh) {
+    sh.oninput = function(){ st.share = SHARES[+sh.value]; redraw(); };
+    hp.oninput = function(){ st.hap = +hp.value; redraw(); };
+    wr.oninput = function(){ st.well = +wr.value; redraw(); };
+    document.getElementById('reset').onclick = function(){ st.share = D.meta.share; st.hap = D.meta.hapreads; st.well = D.meta.wellreads; redraw(); };
+  }
+  function seg(id, key, attr){
+    var el = document.getElementById(id);
+    el.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+      el.querySelectorAll('button').forEach(function(x){ x.setAttribute('aria-pressed', x===b); });
+      st[key] = b.dataset[attr]; plate(); }; });
+  }
+  seg('mkseg','mk','mk'); seg('modeseg','mode','mode');
+
+  var plateEl = document.getElementById('plate'), tip = document.getElementById('tip');
+  function esc(t){ return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  plateEl.addEventListener('click', function(e){ var td = e.target.closest('td.cell'); if (!td) return; st.sel = td.dataset.w; plate(); panel(); plateEl.querySelector('td.sel').focus(); });
+  plateEl.addEventListener('keydown', function(e){
+    var r = ROWS.indexOf(st.sel[0]), c = +st.sel.slice(1);
+    var mv = {ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key]; if (!mv) return;
+    e.preventDefault(); r = Math.max(0, Math.min(7, r+mv[0])); c = Math.max(1, Math.min(12, c+mv[1]));
+    st.sel = ROWS[r]+c; plate(); panel(); plateEl.querySelector('td.sel').focus();
+  });
+  function showTip(html, e){ tip.innerHTML = html; tip.style.display = 'block';
+    var x = e.clientX + 14, y = e.clientY + 14, tw = tip.offsetWidth, th = tip.offsetHeight;
+    if (x + tw > innerWidth - 8) x = Math.max(8, e.clientX - 14 - tw); if (y + th > innerHeight - 8) y = Math.max(8, e.clientY - 14 - th); tip.style.left = x+'px'; tip.style.top = y+'px'; }
+  plateEl.addEventListener('mousemove', function(e){
+    var td = e.target.closest('td.cell'); if (!td) { tip.style.display='none'; return; }
+    var w = byWell[td.dataset.w];
+    showTip('<b>'+w.w+' · '+w.lab+'</b><br>' + MK.map(function(m){ return LAB[m]+': '+w.m[m].r.toLocaleString()+' reads, '+called(w,m).length+' called'; }).join('<br>'), e);
+  });
+  plateEl.addEventListener('mouseleave', function(){ tip.style.display='none'; });
+  document.getElementById('panel').addEventListener('mousemove', function(e){
+    var g = e.target.closest('g.hrow'); if (!g) { tip.style.display='none'; return; } var v = g.dataset.var; showTip(esc(g.dataset.tip) + (v ? '<span class="v">'+esc(v.split(';').join('; '))+'</span>' : ''), e); });
+  document.getElementById('panel').addEventListener('mouseleave', function(){ tip.style.display='none'; });
+  if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw);
+
+  tiles(); errtab(); datatab(); redraw();
+  }
+})();
+</script>
+</body>
+</html>
