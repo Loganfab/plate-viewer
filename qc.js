@@ -209,7 +209,7 @@
     });
   });
   $('clearQC').onclick = function () { location.reload(); };
-  window.QC = { addFiles: function (items) { return addItems(items); } };   // [{file, path}], for testing
+  window.QC = { addFiles: function (items) { return addItems(items); }, redraw: function () { if (R) drawResults(); } };   // [{file, path}], for testing
 
   // ---------------------------------------------------------------- run
   var R = null, workers = [], stopped = false;

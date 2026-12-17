@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plate viewer</title>
+<script>
+(function(){ var s = null; try { s = localStorage.getItem('pv-theme'); } catch (e) {}
+  if (s !== 'light' && s !== 'dark') s = (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  document.documentElement.dataset.theme = s; })();
+</script>
 <style>
 :root{
   color-scheme: light;
@@ -11,13 +16,11 @@
   --accent:#257de0; --warn:#c62f30; --focus:#191919; --ok:#2b8a3e;
   --s1:#cce3fd; --s2:#9dc8f7; --s3:#6aabf1; --s4:#338ced; --s5:#2370cd; --s6:#1757ac; --s7:#0e3d7e;
 }
-@media not all{
-  :root{
+html[data-theme=dark]{
     color-scheme: dark;
     --bg:#191919; --panel:#222222; --line:#383838; --ink:#efefef; --ink2:#9c9c9c; --empty:#2a2a2a;
     --accent:#338ced; --warn:#eb6263; --focus:#efefef; --ok:#51cf66;
     --s1:#0e3d7e; --s2:#0f4a96; --s3:#1757ac; --s4:#2370cd; --s5:#338ced; --s6:#6aabf1; --s7:#b6d5f8;
-  }
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
@@ -85,7 +88,7 @@ table.data th{position:sticky;top:0;background:var(--bg);cursor:pointer}
 .errs h2{margin:0 0 6px;color:var(--warn);font-size:15px}
 .errs ul{margin:6px 0 0;padding-left:20px}
 .errs code{font-family:ui-monospace,Menlo,monospace;font-size:12px}
-.titlebar{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.titlebar{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding-right:110px}
 .pick{margin-top:14px;display:flex;gap:8px;justify-content:center}
 .btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .btn:disabled{opacity:.45;cursor:default}
@@ -105,10 +108,13 @@ table.data th{position:sticky;top:0;background:var(--bg);cursor:pointer}
 .warnbox h3{margin:0 0 4px;font-size:14px;color:var(--warn)}
 .warnbox ul{margin:4px 0 0;padding-left:20px}
 svg.hist{width:100%;display:block;margin-top:4px}
+#theme{position:absolute;top:12px;right:14px;z-index:10;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:5px 12px;font:13px/1.2 inherit;font-family:inherit;cursor:pointer;display:flex;gap:6px;align-items:center}
+#theme:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 #tip .v{display:block;margin-top:3px;font-family:ui-monospace,Menlo,monospace;font-size:11px;opacity:.9}
 </style>
 </head>
 <body>
+<button type="button" id="theme" aria-label="Switch to dark mode"></button>
 <div class="start" id="start">
   <h1>Plate viewer</h1>
   <p class="sub">Check a nanopore run before it goes through the pipeline, or look at the haplotype calls after.
@@ -291,6 +297,22 @@ svg.hist{width:100%;display:block;margin-top:4px}
     rd.readAsText(file);
   }
   window.PV = { openPageData: load, showErrs: showErrs };
+  // ---------------- light / dark
+  var themeBtn = document.getElementById('theme');
+  function setTheme(th, save){
+    document.documentElement.dataset.theme = th;
+    if (save) try { localStorage.setItem('pv-theme', th); } catch (e) {}
+    themeBtn.textContent = th === 'dark' ? '☀ Light' : '☾ Dark';
+    themeBtn.setAttribute('aria-label', 'Switch to ' + (th === 'dark' ? 'light' : 'dark') + ' mode');
+    if (window.PV.redraw) window.PV.redraw();          // charts read colours when drawn
+    if (window.QC && window.QC.redraw) window.QC.redraw();
+  }
+  themeBtn.onclick = function(){ setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true); };
+  setTheme(document.documentElement.dataset.theme, false);
+  if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function(e){
+    var saved = null; try { saved = localStorage.getItem('pv-theme'); } catch (x) {}
+    if (!saved) setTheme(e.matches ? 'dark' : 'light', false);
+  });
   document.getElementById('another').onclick = function(){ location.reload(); };
 
   function render(D){
@@ -539,7 +561,7 @@ svg.hist{width:100%;display:block;margin-top:4px}
   document.getElementById('panel').addEventListener('mousemove', function(e){
     var g = e.target.closest('g.hrow'); if (!g) { tip.style.display='none'; return; } var v = g.dataset.var; showTip(esc(g.dataset.tip) + (v ? '<span class="v">'+esc(v.split(';').join('; '))+'</span>' : ''), e); });
   document.getElementById('panel').addEventListener('mouseleave', function(){ tip.style.display='none'; });
-  if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw);
+  window.PV.redraw = function(){ tiles(); redraw(); };
 
   tiles(); errtab(); datatab(); redraw();
   }
