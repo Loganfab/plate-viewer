@@ -8,14 +8,14 @@
 :root{
   color-scheme: light;
   --bg:#ffffff; --panel:#f7f7f7; --line:#e3e3e3; --ink:#191919; --ink2:#666666; --empty:#f1f1f1;
-  --pfs230:#257de0; --ama1:#f47230; --csp:#00b894; --warn:#c62f30; --focus:#191919;
+  --accent:#257de0; --warn:#c62f30; --focus:#191919; --ok:#2b8a3e;
   --s1:#cce3fd; --s2:#9dc8f7; --s3:#6aabf1; --s4:#338ced; --s5:#2370cd; --s6:#1757ac; --s7:#0e3d7e;
 }
 @media not all{
   :root{
     color-scheme: dark;
     --bg:#191919; --panel:#222222; --line:#383838; --ink:#efefef; --ink2:#9c9c9c; --empty:#2a2a2a;
-    --pfs230:#338ced; --ama1:#e76624; --csp:#00a888; --warn:#eb6263; --focus:#efefef;
+    --accent:#338ced; --warn:#eb6263; --focus:#efefef; --ok:#51cf66;
     --s1:#0e3d7e; --s2:#0f4a96; --s3:#1757ac; --s4:#2370cd; --s5:#338ced; --s6:#6aabf1; --s7:#b6d5f8;
   }
 }
@@ -50,7 +50,7 @@ td.cell.blank::after{content:"";position:absolute;inset:2px;border:1.5px dashed 
 td.cell.low{box-shadow:inset 0 0 0 2px var(--warn)}
 td.cell.sel.low{box-shadow:0 0 0 2px var(--focus),inset 0 0 0 2px var(--warn)}
 .mini{display:flex;flex-direction:column;gap:2px;padding:5px 5px;height:100%;justify-content:center}
-.mini span{display:block;height:7px;border-radius:0 3px 3px 0;min-width:1px}
+.mini span{display:block;height:var(--barh,7px);border-radius:0 3px 3px 0;min-width:1px}
 .key{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--ink2);margin-top:8px;align-items:center}
 .key i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px}
 .ramp{display:inline-flex;vertical-align:middle;border-radius:3px;overflow:hidden;margin:0 4px}
@@ -76,7 +76,7 @@ table.data th{position:sticky;top:0;background:var(--bg);cursor:pointer}
 #tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);padding:6px 9px;border-radius:6px;font-size:12px;z-index:9;display:none;max-width:340px;line-height:1.45;overflow-wrap:anywhere}
 .start{max-width:760px;margin:40px auto}
 .drop{border:2px dashed var(--line);border-radius:12px;padding:44px 24px;text-align:center;background:var(--panel);cursor:pointer;transition:border-color .15s,background .15s}
-.drop:hover,.drop:focus-visible,.drop.over{border-color:var(--pfs230);outline:none}
+.drop:hover,.drop:focus-visible,.drop.over{border-color:var(--accent);outline:none}
 .drop.over{background:var(--empty)}
 .drop .big{font-size:17px;font-weight:650;margin-bottom:6px}
 .btn{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}
@@ -86,36 +86,88 @@ table.data th{position:sticky;top:0;background:var(--bg);cursor:pointer}
 .errs ul{margin:6px 0 0;padding-left:20px}
 .errs code{font-family:ui-monospace,Menlo,monospace;font-size:12px}
 .titlebar{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.pick{margin-top:14px;display:flex;gap:8px;justify-content:center}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:default}
+.check{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:6px}
+.check li{background:var(--panel);border-radius:8px;padding:9px 12px;display:grid;grid-template-columns:22px 150px 1fr;gap:8px;align-items:baseline}
+.check .st{font-weight:700}
+.check .ok .st{color:var(--ok)} .check .bad .st{color:var(--warn)} .check .opt .st{color:var(--ink2)}
+.check .what{font-weight:600}
+.check .det{color:var(--ink2);font-size:13px}
+.check .det ul{margin:4px 0 0;padding-left:18px}
+.opts{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin-top:14px;padding:10px 12px;background:var(--panel);border-radius:8px}
+.opts input[type=number]{width:64px;font:inherit;padding:2px 4px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:4px}
+.prog{display:flex;gap:12px;align-items:center;margin:8px 0}
+.progbar{flex:1;height:8px;background:var(--empty);border-radius:4px;overflow:hidden}
+.progbar i{display:block;height:100%;width:0;background:var(--accent)}
+.warnbox{margin:12px 0;padding:10px 14px;border-radius:8px;border:1px solid var(--warn)}
+.warnbox h3{margin:0 0 4px;font-size:14px;color:var(--warn)}
+.warnbox ul{margin:4px 0 0;padding-left:20px}
+svg.hist{width:100%;display:block;margin-top:4px}
 #tip .v{display:block;margin-top:3px;font-family:ui-monospace,Menlo,monospace;font-size:11px;opacity:.9}
 </style>
 </head>
 <body>
 <div class="start" id="start">
   <h1>Plate viewer</h1>
-  <p class="sub">Reads per marker, error rate and haplotype calls for a 96-well 3-plex plate (Pfs230, AMA1, CSP).
-  Drop the <code>page_data.json</code> written by <code>error_rate_analysis.py</code>.
-  The file is read in your browser and is not uploaded anywhere.</p>
+  <p class="sub">Check a nanopore run before it goes through the pipeline, or look at the haplotype calls after.
+  Everything is read on this computer: no file is uploaded.</p>
   <div class="drop" id="drop" tabindex="0" role="button" aria-describedby="dropHelp">
-    <div class="big">Drop page_data.json here</div>
-    <div class="note" id="dropHelp">or click to choose a file</div>
+    <div class="big">Drop files or folders here</div>
+    <div class="note" id="dropHelp">For read QC: the run's <code>fastq_pass</code> folder (barcode01, barcode02, &hellip;) and the <code>amplicons.tsv</code> with your primers.
+      Add a <code>samples.tsv</code> to name the wells.<br>For haplotype calls: the pipeline's <code>page_data.json</code>.</div>
+    <div class="pick"><button type="button" class="btn" id="pickFolder">Choose folder&hellip;</button>
+      <button type="button" class="btn" id="pickFiles">Choose files&hellip;</button></div>
   </div>
-  <input type="file" id="file" accept=".json,application/json" hidden>
+  <input type="file" id="file" multiple hidden>
+  <input type="file" id="folder" webkitdirectory hidden>
+  <ul class="check" id="check" hidden></ul>
+  <div class="opts" id="qcopts" hidden>
+    <label class="ctl">Primer edits allowed <input type="number" id="optK" min="0" max="6" value="3"></label>
+    <label class="ctl">Insert kept at <input type="number" id="optLo" min="0.1" max="1" step="0.05" value="0.8"> to <input type="number" id="optHi" min="1" max="5" step="0.05" value="1.2"> &times; reference</label>
+    <label class="ctl">Flag wells under <input type="number" id="optLow" min="0" step="100" value="2000"> reads per marker</label>
+    <button type="button" class="btn primary" id="runQC" disabled>Run read QC</button>
+    <button type="button" class="btn" id="clearQC">Clear</button>
+  </div>
   <div id="errs" role="alert"></div>
+</div>
+
+<div class="wrap" id="qcview" hidden>
+  <div class="titlebar"><h1>Read QC</h1><span>
+    <button type="button" class="btn" id="dlDemux">Download demultiplexMarkerSummary.tsv</button>
+    <button type="button" class="btn" id="dlQC">Download per-well QC</button>
+    <button type="button" class="btn" id="qcAnother">Start again</button></span></div>
+  <p class="sub" id="qcsub"></p>
+  <div class="prog" id="qcprog"><div class="progbar"><i id="qcbar"></i></div><span id="qcprogtxt" class="note"></span>
+    <button type="button" class="btn" id="qcStop">Stop</button></div>
+  <div class="tiles" id="qctiles"></div>
+  <div id="qcwarn"></div>
+  <div class="bar" role="group" aria-label="Plate shows">
+    <div class="seg" id="qcseg"><button type="button" data-v="markers" aria-pressed="true">Reads per marker</button><button type="button" data-v="total" aria-pressed="false">All reads</button><button type="button" data-v="ontarget" aria-pressed="false">On-target %</button></div>
+  </div>
+  <div class="cols">
+    <div><table class="plate" id="qcplate" aria-label="Plate"></table><div class="key" id="qckey"></div></div>
+    <div class="panel" id="qcpanel" aria-live="polite"></div>
+  </div>
+  <h2>Per well</h2>
+  <div class="scroll"><table class="data" id="qctab"></table></div>
+  <p class="note">Reads are assigned to a marker with the pipeline's rules (03a_trim_primers.py): last 21 nt of each primer,
+  FW and reverse-complemented RV each found exactly once within the allowed edits, FW first, either strand; markers are
+  tried in table order. "Kept" inserts are within the length window, "short" are below it (primer dimers), "long" above it.
+  These are reads before quality filtering and DADA2, so they are higher than the counts haplotypes are called from.</p>
 </div>
 
 <div class="wrap" id="view" hidden>
   <div class="titlebar"><h1 id="title">Plate viewer</h1><button type="button" class="btn" id="another">Load another file</button></div>
-  <p class="sub">96 wells, 3-plex (Pfs230, AMA1, CSP). Read counts are the non-chimeric reads haplotypes are called from.
+  <p class="sub"><span id="plexdesc"></span>. Read counts are the non-chimeric reads haplotypes are called from.
   Error is measured on the <span id="nctl"></span> single-strain control wells, where any sequence other than the strain's own is error by definition.</p>
 
   <div class="tiles" id="tiles"></div>
 
   <div class="bar" role="group" aria-label="View controls">
     <div class="seg" id="mkseg" role="group" aria-label="Marker">
-      <button type="button" data-mk="all" aria-pressed="true">All three</button>
-      <button type="button" data-mk="pfs230" aria-pressed="false">Pfs230</button>
-      <button type="button" data-mk="ama1" aria-pressed="false">AMA1</button>
-      <button type="button" data-mk="csp" aria-pressed="false">CSP</button>
+      <button type="button" data-mk="all" aria-pressed="true">All markers</button>
     </div>
     <div class="seg" id="modeseg" role="group" aria-label="Plate shows">
       <button type="button" data-mode="reads" aria-pressed="true">Reads</button>
@@ -154,7 +206,7 @@ table.data th{position:sticky;top:0;background:var(--bg);cursor:pointer}
 <script>
 (function(){
   // ---------------- start page: load + validate
-  var NEED_MK = ['pfs230','ama1','csp'], CATS = ['strain_control','no_template','field'];
+  var NEED_MK = [], CATS = ['strain_control','no_template','field'];
   var RAW_F = ['sub','ins','dele','err','phred','exact'], CEIL_F = ['noise'];
   function isNum(x){ return typeof x==='number' && isFinite(x); }
   function validate(D){
@@ -165,9 +217,14 @@ table.data th{position:sticky;top:0;background:var(--bg);cursor:pointer}
     if (e.length) return e;
     var m = D.meta;
     if (!Array.isArray(m.markers)) err('meta.markers', 'must be a list');
-    else if (m.markers.join()!==NEED_MK.join()) err('meta.markers', 'must be ["pfs230","ama1","csp"]; found '+JSON.stringify(m.markers));
-    if (!m.labels || typeof m.labels!=='object') err('meta.labels', 'is missing');
-    else NEED_MK.forEach(function(k){ if (typeof m.labels[k]!=='string') err('meta.labels.'+k, 'is missing'); });
+    else if (!m.markers.length || m.markers.length > 6) err('meta.markers', 'must list 1 to 6 markers; found '+m.markers.length);
+    else m.markers.forEach(function(k, i){
+      if (typeof k!=='string' || !/^[A-Za-z][A-Za-z0-9_-]*$/.test(k)) err('meta.markers['+i+']', 'must be a name of letters, digits, - or _; found '+JSON.stringify(k));
+      else if (NEED_MK.indexOf(k)>=0) err('meta.markers', JSON.stringify(k)+' is listed twice');
+      else NEED_MK.push(k);
+    });
+    if (m.labels!=null && typeof m.labels!=='object') err('meta.labels', 'must map marker to display name');
+    if (m.colors!=null) NEED_MK.forEach(function(k){ if (m.colors[k]!=null && !/^#[0-9a-fA-F]{6}$/.test(m.colors[k])) err('meta.colors.'+k, 'must be a colour like #257de0'); });
     ['share','hapreads','wellreads','blank_max'].forEach(function(k){ if (!isNum(m[k])) err('meta.'+k, 'must be a number'); });
     if (isNum(m.share) && !(m.share>0 && m.share<1)) err('meta.share', 'must be between 0 and 1 (it is a fraction); found '+m.share);
     if (m.control_exclude!=null && !Array.isArray(m.control_exclude)) err('meta.control_exclude', 'must be a list of [strain, marker] pairs');
@@ -207,7 +264,7 @@ table.data th{position:sticky;top:0;background:var(--bg);cursor:pointer}
     if (missing.length) err('wells', 'missing '+missing.length+' of 96 wells: '+missing.slice(0,12).join(', ')+(missing.length>12?', ...':''));
     return e;
   }
-  var dropEl = document.getElementById('drop'), fileEl = document.getElementById('file'), errsEl = document.getElementById('errs');
+  var errsEl = document.getElementById('errs');
   function escS(t){ return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
   function showErrs(name, list){
     errsEl.innerHTML = '<div class="errs"><h2>'+escS(name)+' cannot be shown</h2><ul>' +
@@ -233,24 +290,22 @@ table.data th{position:sticky;top:0;background:var(--bg);cursor:pointer}
     };
     rd.readAsText(file);
   }
-  dropEl.addEventListener('click', function(){ fileEl.click(); });
-  dropEl.addEventListener('keydown', function(e){ if (e.key==='Enter' || e.key===' ') { e.preventDefault(); fileEl.click(); } });
-  fileEl.addEventListener('change', function(){ load(fileEl.files[0]); fileEl.value = ''; });
-  ['dragenter','dragover'].forEach(function(t){ dropEl.addEventListener(t, function(e){ e.preventDefault(); dropEl.classList.add('over'); }); });
-  ['dragleave','drop'].forEach(function(t){ dropEl.addEventListener(t, function(){ dropEl.classList.remove('over'); }); });
-  dropEl.addEventListener('drop', function(e){
-    e.preventDefault();
-    var fs = e.dataTransfer.files;
-    if (fs.length > 1) { showErrs(fs.length+' files', [['(files)', 'drop one file at a time']]); return; }
-    load(fs[0]);
-  });
-  // a file dropped outside the box should not navigate away
-  window.addEventListener('dragover', function(e){ e.preventDefault(); });
-  window.addEventListener('drop', function(e){ e.preventDefault(); });
+  window.PV = { openPageData: load, showErrs: showErrs };
   document.getElementById('another').onclick = function(){ location.reload(); };
 
   function render(D){
-  var MK = D.meta.markers, LAB = D.meta.labels;
+  var MK = D.meta.markers, LAB = {};
+  var PAL = ['#257de0','#f47230','#00b894','#8e5bd0','#d6336c','#b08900'];
+  MK.forEach(function(mk, i){
+    LAB[mk] = (D.meta.labels && D.meta.labels[mk]) || mk;
+    document.documentElement.style.setProperty('--'+mk, (D.meta.colors && D.meta.colors[mk]) || PAL[i]);
+  });
+  document.documentElement.style.setProperty('--barh', Math.max(3, Math.min(9, Math.floor(36/MK.length)-2))+'px');
+  var LOW = isNum(D.meta.lowreads) ? D.meta.lowreads : 2000;
+  document.getElementById('plexdesc').textContent = D.wells.length+' wells, '+MK.length+'-plex ('+MK.map(function(m){ return LAB[m]; }).join(', ')+')';
+  var segEl = document.getElementById('mkseg');
+  MK.forEach(function(mk){ var b = document.createElement('button'); b.type='button'; b.dataset.mk=mk; b.setAttribute('aria-pressed','false'); b.textContent=LAB[mk]; segEl.appendChild(b); });
+  if (MK.length===1) segEl.querySelector('[data-mk=all]').textContent = 'All';
   var EXCL = {}; (D.meta.control_exclude||[]).forEach(function(p){ EXCL[p[0]+'|'+p[1]] = 1; });
   document.getElementById('nctl').textContent = D.wells.filter(function(w){ return w.cat==='strain_control'; }).length;
   document.getElementById('exclNote').textContent = (D.meta.control_exclude||[]).length ? ' Left out of the control count: ' +
@@ -300,7 +355,7 @@ table.data th{position:sticky;top:0;background:var(--bg);cursor:pointer}
         if (w.cat==='no_template') cls.push('blank');
         var inner = '', bg = '', fg = '';
         var mks = st.mk==='all' ? MK : [st.mk];
-        var lowAny = w.cat!=='no_template' && mks.some(function(m){ return w.m[m].r < 2000; });
+        var lowAny = w.cat!=='no_template' && mks.some(function(m){ return w.m[m].r < LOW; });
         if (lowAny) cls.push('low');
         if (st.mode==='reads'){
           if (st.mk==='all'){
@@ -330,7 +385,7 @@ table.data th{position:sticky;top:0;background:var(--bg);cursor:pointer}
     var k = '';
     if (st.mode==='reads' && st.mk==='all') k += MK.map(function(m){ return '<span><i style="background:var(--'+m+')"></i>'+LAB[m]+'</span>'; }).join('') + '<span>bar length = log reads</span>';
     else if (st.mode==='reads') k += '<span>reads <span class="ramp">'+RAMP.map(function(v){return '<b style="background:var('+v+')"></b>';}).join('')+'</span> 10 &rarr; 100k (log)</span>';
-    else k += '<span>'+(st.mk==='all' ? 'haplotypes called: Pfs230 · AMA1 · CSP' : 'haplotypes called')+'</span>';
+    else k += '<span>'+(st.mk==='all' ? 'haplotypes called: '+MK.map(function(m){ return LAB[m]; }).join(' · ') : 'haplotypes called')+'</span>';
     k += '<span>solid box = strain control</span><span>dashed = no template</span><span><i style="box-shadow:inset 0 0 0 2px var(--warn)"></i>a shown marker under 2,000 reads</span>';
     document.getElementById('key').innerHTML = k;
   }
@@ -373,7 +428,7 @@ table.data th{position:sticky;top:0;background:var(--bg);cursor:pointer}
     var meta = [w.bc, w.cat.replace('_',' ')];
     if (w.ct) meta.push('SBP1 Ct '+w.ct);
     if (w.pmol) meta.push(w.pmol+' pmol');
-    if (w.gel) meta.push('AMA1 gel band: '+w.gel);
+    if (w.gel) meta.push('gel band: '+w.gel);
     meta.push(w.raw.toLocaleString()+' raw reads');
     var h = '<h3>'+w.w+' · '+w.lab+'</h3><div class="meta">'+meta.join(' · ')+'</div>';
     h += '<div class="note">Black line = what a haplotype must reach to be called here (1%, or 20 reads if that is more); no line when the marker has under 100 reads, since nothing is called there. Red dashed = control noise ceiling for the marker. Hover a row for its variants.</div>';
@@ -420,18 +475,20 @@ table.data th{position:sticky;top:0;background:var(--bg);cursor:pointer}
 
   var sortKey = 'well', sortDir = 1;
   function datatab(){
-    var cols = [['well','well'],['lab','sample'],['cat','type'],['pfs230','Pfs230'],['ama1','AMA1'],['csp','CSP'],['tot','on-target'],['ama1p','AMA1 %']];
+    var cols = [['well','well'],['lab','sample'],['cat','type']].concat(MK.map(function(m){ return ['mk_'+m, LAB[m]]; }), [['tot','on-target']]);
     var rows = D.wells.map(function(w){
-      var tot = w.m.pfs230.r + w.m.ama1.r + w.m.csp.r;
-      return {well:w.w, ord:(COLS.indexOf(+w.w.slice(1))*8 + ROWS.indexOf(w.w[0])), lab:w.lab, cat:w.cat.replace('_',' '),
-              pfs230:w.m.pfs230.r, ama1:w.m.ama1.r, csp:w.m.csp.r, tot:tot, ama1p: tot ? 100*w.m.ama1.r/tot : 0};
+      var tot = MK.reduce(function(s,m){ return s + w.m[m].r; }, 0);
+      var row = {well:w.w, ord:(COLS.indexOf(+w.w.slice(1))*8 + ROWS.indexOf(w.w[0])), lab:w.lab, cat:w.cat.replace('_',' '),
+              tot:tot};
+      MK.forEach(function(m){ row['mk_'+m] = w.m[m].r; });
+      return row;
     });
     rows.sort(function(a,b){ var k = sortKey==='well' ? 'ord' : sortKey; return (a[k] > b[k] ? 1 : a[k] < b[k] ? -1 : 0) * sortDir; });
     var h = '<thead><tr>' + cols.map(function(c){ return '<th data-k="'+c[0]+'">'+c[1]+(sortKey===c[0]?(sortDir>0?' ▲':' ▼'):'')+'</th>'; }).join('') + '</tr></thead><tbody>';
     rows.forEach(function(r){
-      h += '<tr><td>'+r.well+'</td><td>'+r.lab+'</td><td>'+r.cat+'</td>' + ['pfs230','ama1','csp'].map(function(m){
-        return '<td'+(r[m]<2000 && r.cat!=='no template'?' class="warnc"':'')+'>'+r[m].toLocaleString()+'</td>'; }).join('') +
-        '<td>'+r.tot.toLocaleString()+'</td><td>'+r.ama1p.toFixed(1)+'</td></tr>';
+      h += '<tr><td>'+r.well+'</td><td>'+r.lab+'</td><td>'+r.cat+'</td>' + MK.map(function(m){
+        var v = r['mk_'+m]; return '<td'+(v<LOW && r.cat!=='no template'?' class="warnc"':'')+'>'+v.toLocaleString()+'</td>'; }).join('') +
+        '<td>'+r.tot.toLocaleString()+'</td></tr>';
     });
     var t = document.getElementById('datatab'); t.innerHTML = h + '</tbody>';
     t.querySelectorAll('th').forEach(function(th){ th.onclick = function(){ var k = th.dataset.k; if (k===sortKey) sortDir*=-1; else { sortKey=k; sortDir = (k==='well'||k==='lab'||k==='cat')?1:-1; } datatab(); }; });
@@ -488,5 +545,6 @@ table.data th{position:sticky;top:0;background:var(--bg);cursor:pointer}
   }
 })();
 </script>
+<script src="qc.js"></script>
 </body>
 </html>
